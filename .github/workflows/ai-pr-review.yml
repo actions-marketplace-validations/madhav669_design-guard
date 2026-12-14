@@ -1,0 +1,73 @@
+name: AI PR Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  models: read
+
+jobs:
+  ai-review:
+    name: Free AI PR Review (GitHub Models)
+    # Only run on same-repo PRs or when token has models access
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Review PR diff with GitHub Models
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          DIFF=$(gh pr diff "$PR_NUMBER" --repo "$REPO" | head -c 12000)
+          if [ -z "$DIFF" ]; then
+            echo "Empty diff; skipping review."
+            exit 0
+          fi
+
+          PAYLOAD=$(node -e '
+            const diff = process.argv[1];
+            console.log(JSON.stringify({
+              model: "gpt-4o-mini",
+              temperature: 0.2,
+              messages: [
+                {
+                  role: "system",
+                  content: "You are a senior TypeScript/frontend staff engineer reviewing a PR for design-guard. Be concise: highlight bugs, security issues, edge cases, or missing tests. If everything looks good, say LGTM with 1-2 strengths."
+                },
+                {
+                  role: "user",
+                  content: "Review this PR diff:\n\n" + diff
+                }
+              ]
+            }));
+          ' "$DIFF")
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "https://models.inference.ai.azure.com/chat/completions" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -d "$PAYLOAD")
+
+          STATUS=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed "$ d")
+
+          if [ "$STATUS" != "200" ]; then
+            echo "GitHub Models returned HTTP $STATUS; skipping comment."
+            exit 0
+          fi
+
+          REVIEW=$(echo "$BODY" | node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8"));
+            console.log(data.choices?.[0]?.message?.content ?? "No review generated.");
+          ')
+
+          gh pr comment "$PR_NUMBER" --repo "$REPO" --body "## 🤖 AI Code Review (GitHub Models)
+
+          $REVIEW"

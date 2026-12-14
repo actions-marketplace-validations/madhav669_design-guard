@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { existsSync, statSync } from 'node:fs';
+import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createEnvLLMProvider,
@@ -46,13 +46,28 @@ Frameworks:
 `);
 }
 
+class BadRequestError extends Error {}
+
+const MAX_BODY_BYTES = 1024 * 1024;
+
 async function readJsonBody(req: import('node:http').IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.from(chunk));
+    const buf = Buffer.from(chunk);
+    total += buf.length;
+    if (total > MAX_BODY_BYTES) {
+      throw new BadRequestError('Request body exceeds 1 MB limit');
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
-  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    throw new BadRequestError('Invalid JSON request body');
+  }
 }
 
 /**
@@ -138,11 +153,15 @@ export async function startUiServer(rootDir: string, port = 4310): Promise<{ por
         return;
       }
 
-      // Serve built dashboard assets if available
+      // Serve built dashboard assets safely (preventing path traversal)
       if (existsSync(dashboardDist)) {
         const relPath = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
-        const candidate = join(dashboardDist, relPath);
-        const targetFile = existsSync(candidate) ? candidate : join(dashboardDist, 'index.html');
+        const candidate = resolve(dashboardDist, relPath);
+        const isWithinDist = candidate.startsWith(dashboardDist + sep);
+        const targetFile =
+          isWithinDist && existsSync(candidate) && statSync(candidate).isFile()
+            ? candidate
+            : join(dashboardDist, 'index.html');
         const ext = extname(targetFile);
         const content = await readFile(targetFile);
         res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
@@ -153,7 +172,8 @@ export async function startUiServer(rootDir: string, port = 4310): Promise<{ por
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Not found (dashboard not built yet)' }));
     } catch (err) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
+      const status = err instanceof BadRequestError ? 400 : 500;
+      res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
     }
   });

@@ -35,5 +35,11 @@ jobs:
       - name: Run full test suite
         run: npm test
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright UI E2E tests
+        run: npm run test:e2e -w @design-guard/dashboard
+
       - name: Verify CLI binary
         run: node packages/cli/dist/bin.js --help

@@ -72,9 +72,35 @@ describe('design-guard CLI', () => {
       assert.equal(genRes.status, 200);
       const genJson = (await genRes.json()) as { code: string };
       assert.ok(genJson.code.includes("'use client';"));
+
+      // Invalid JSON should return 400, not 500
+      const badJsonRes = await fetch(`${base}/api/check`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{bad json',
+      });
+      assert.equal(badJsonRes.status, 400);
+
+      // Path traversal should not leak files outside dashboardDist
+      const traversalRes = await fetch(`${base}/../../package.json`);
+      assert.equal(traversalRes.status, 200);
+      const traversalText = await traversalRes.text();
+      assert.ok(!traversalText.includes('"design-guard-monorepo"'));
     } finally {
       srv.close();
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('scans the 7-language polyglot fixture directory end-to-end', async () => {
+    const { resolve } = await import('node:path');
+    const polyglotDir = resolve(process.cwd(), '../../fixtures/polyglot-app');
+    const { createFullEngine } = await import('@design-guard/mcp-server');
+    const engine = createFullEngine();
+    const results = await engine.checkDirectory(polyglotDir);
+    const frameworks = new Set(results.map((r) => r.framework));
+    for (const expected of ['react', 'nextjs', 'react-native', 'svelte', 'vue', 'swift', 'kotlin']) {
+      assert.ok(frameworks.has(expected as never), `Missing framework ${expected} in polyglot scan`);
     }
   });
 });
