@@ -25,8 +25,8 @@ jobs:
       - name: Install, Build & Test
         run: |
           npm ci
-          npm run typecheck
           npm run build
+          npm run typecheck
           npm test
 
       - name: Create GitHub Release
