@@ -1,0 +1,22 @@
+{
+  "name": "design-guard",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "design-guard": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test dist/**/*.test.js"
+  },
+  "dependencies": {
+    "@design-guard/core": "0.1.0",
+    "@design-guard/mcp-server": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0"
+  }
+}
