@@ -1,0 +1,16 @@
+name: Feature Request
+description: Suggest a new rule, migration codemod, or framework adapter.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like to add?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example Before / After Code
+      render: tsx

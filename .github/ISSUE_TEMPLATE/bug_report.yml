@@ -1,0 +1,34 @@
+name: Bug Report
+description: Report a false positive, AST parser crash, or CLI issue in design-guard.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: framework
+    attributes:
+      label: Framework
+      options:
+        - react
+        - nextjs
+        - react-native
+        - svelte
+        - vue
+        - swift
+        - kotlin
+        - cli / mcp / dashboard
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Snippet
+      description: Paste the code snippet that triggered the bug.
+      render: tsx
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
