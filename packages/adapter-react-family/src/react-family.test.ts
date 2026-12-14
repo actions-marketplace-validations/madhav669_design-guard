@@ -1,0 +1,129 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { DesignGuardEngine } from '@design-guard/core';
+import {
+  NextjsAdapter,
+  ReactAdapter,
+  ReactNativeAdapter,
+} from './index.js';
+
+function createEngine(): DesignGuardEngine {
+  return new DesignGuardEngine()
+    .registerAdapter(NextjsAdapter)
+    .registerAdapter(ReactNativeAdapter)
+    .registerAdapter(ReactAdapter);
+}
+
+describe('ReactAdapter', () => {
+  it('flags raw elements, missing alt, hardcoded colors, and migrates deprecated DS props', async () => {
+    const engine = createEngine();
+    const code = `
+import React from 'react';
+export function Card() {
+  return (
+    <div style={{ color: '#3b82f6', padding: '16px' }}>
+      <img src="/a.png" />
+      <Button isDisabled variant="primary">Save</Button>
+      <button>Raw</button>
+    </div>
+  );
+}`;
+    const res = await engine.checkContent('Card.tsx', code, 'react');
+    assert.ok(res);
+    const ids = res.diagnostics.map((d) => d.ruleId);
+    assert.ok(ids.includes('token/no-hardcoded-color'));
+    assert.ok(ids.includes('token/no-hardcoded-spacing'));
+    assert.ok(ids.includes('a11y/img-alt'));
+    assert.ok(ids.includes('ds/deprecated-prop'));
+    assert.ok(ids.includes('ds/no-raw-element'));
+
+    const mig = await engine.migrateContent('Card.tsx', code, {
+      framework: 'react',
+      toVersion: '19',
+    });
+    assert.ok(mig);
+    assert.ok(mig.updatedContent.includes('disabled'));
+    assert.ok(!mig.updatedContent.includes('isDisabled'));
+    assert.ok(mig.updatedContent.includes('var(--dg-color-primary-500)'));
+  });
+});
+
+describe('NextjsAdapter', () => {
+  it('detects unsafe SSR browser globals and ignores safe typeof/useEffect usage', async () => {
+    const engine = createEngine();
+    const unsafeCode = `
+import Link from 'next/link';
+export default function Page() {
+  const w = window.innerWidth;
+  return <img src="/hero.png" alt="Hero" />;
+}`;
+    const res = await engine.checkContent('app/page.tsx', unsafeCode, 'nextjs');
+    assert.ok(res);
+    assert.ok(res.diagnostics.some((d) => d.ruleId === 'next/ssr-browser-global'));
+    assert.ok(res.diagnostics.some((d) => d.ruleId === 'next/no-img-element'));
+
+    const safeCode = `
+import { useEffect } from 'react';
+export default function SafePage() {
+  const isBrowser = typeof window !== 'undefined';
+  useEffect(() => {
+    console.log(window.location.href);
+  }, []);
+  return <div>{String(isBrowser)}</div>;
+}`;
+    const safeRes = await engine.checkContent('app/safe/page.tsx', safeCode, 'nextjs');
+    assert.ok(safeRes);
+    assert.ok(!safeRes.diagnostics.some((d) => d.ruleId === 'next/ssr-browser-global'));
+  });
+
+  it('migrates next/legacy/image, adds use client, and awaits cookies() for Next 16', async () => {
+    const engine = createEngine();
+    const code = `
+import Image from 'next/legacy/image';
+import { cookies } from 'next/headers';
+export default async function Dashboard() {
+  const store = cookies();
+  const width = window.innerWidth;
+  return <Image src="/x.png" alt="x" width={100} height={100} />;
+}`;
+    const mig = await engine.migrateContent('app/dash/page.tsx', code, {
+      framework: 'nextjs',
+      fromVersion: '14',
+      toVersion: '16',
+    });
+    assert.ok(mig);
+    assert.ok(mig.updatedContent.startsWith("'use client';"));
+    assert.ok(mig.updatedContent.includes("from 'next/image'"));
+    assert.ok(mig.updatedContent.includes('await cookies()'));
+  });
+});
+
+describe('ReactNativeAdapter', () => {
+  it('flags raw TouchableOpacity, missing accessibilityLabel, and deprecated AsyncStorage', async () => {
+    const engine = createEngine();
+    const code = `
+import React from 'react';
+import { TouchableOpacity, Image, AsyncStorage, StyleSheet } from 'react-native';
+
+export function Profile() {
+  return (
+    <TouchableOpacity style={styles.btn}>
+      <Image source={{ uri: 'https://example.com/a.png' }} />
+    </TouchableOpacity>
+  );
+}
+const styles = StyleSheet.create({ btn: { backgroundColor: '#3b82f6' } });
+`;
+    const mig = await engine.migrateContent('Profile.native.tsx', code, {
+      framework: 'react-native',
+      fromVersion: '0.74',
+      toVersion: '0.84',
+    });
+    assert.ok(mig);
+    const ids = mig.diagnostics.map((d) => d.ruleId);
+    assert.ok(ids.includes('ds/no-raw-element'));
+    assert.ok(ids.includes('a11y/native-accessibility-label'));
+    assert.ok(ids.includes('token/no-hardcoded-color'));
+    assert.ok(ids.includes('rn/deprecated-async-storage'));
+  });
+});

@@ -142,10 +142,10 @@ export function matchSpacingToken(
   tokens: DesignTokens
 ): string | null {
   const trimmed = rawValue.trim().toLowerCase();
-  const numericOnly = trimmed.replace(/(px|dp|pt)$/, '');
+  const numericOnly = trimmed.replace(/\.?(px|dp|pt)$/, '');
 
   for (const [tokenName, tokenValue] of Object.entries(tokens.spacing)) {
-    const tokenNumeric = tokenValue.trim().toLowerCase().replace(/(px|dp|pt)$/, '');
+    const tokenNumeric = tokenValue.trim().toLowerCase().replace(/\.?(px|dp|pt)$/, '');
     if (trimmed === tokenValue.toLowerCase() || numericOnly === tokenNumeric) {
       return tokenName;
     }

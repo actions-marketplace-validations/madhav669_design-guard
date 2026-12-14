@@ -1,0 +1,41 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { DesignGuardEngine } from '@design-guard/core';
+import { VueAdapter } from './index.js';
+
+describe('VueAdapter', () => {
+  it('flags missing v-for :key, missing alt, and migrates .sync + style hex tokens', async () => {
+    const engine = new DesignGuardEngine().registerAdapter(VueAdapter);
+    const vueCode = `
+<template>
+  <div>
+    <Modal :title.sync="pageTitle" />
+    <li v-for="item in items">{{ item }}</li>
+    <img src="/banner.png" />
+    <button>Submit</button>
+  </div>
+</template>
+
+<style scoped>
+div {
+  color: #3b82f6;
+}
+</style>
+`;
+    const mig = await engine.migrateContent('Panel.vue', vueCode, {
+      framework: 'vue',
+      fromVersion: '2',
+      toVersion: '3',
+    });
+    assert.ok(mig);
+    const ids = mig.diagnostics.map((d) => d.ruleId);
+    assert.ok(ids.includes('vue/require-v-for-key'));
+    assert.ok(ids.includes('a11y/img-alt'));
+    assert.ok(ids.includes('ds/no-raw-element'));
+    assert.ok(ids.includes('vue/no-deprecated-sync-modifier'));
+    assert.ok(ids.includes('token/no-hardcoded-color'));
+
+    assert.ok(mig.updatedContent.includes('v-model:title="pageTitle"'));
+    assert.ok(mig.updatedContent.includes('var(--dg-color-primary-500)'));
+  });
+});
