@@ -36,3 +36,13 @@ npm test
 - All PRs must target `main` (direct pushes to `main` are protected).
 - `npm run typecheck`, `npm run build`, and `npm test` must pass in CI.
 - Keep functions small, documented, and free of duplicated logic.
+
+## Releasing
+
+1. Bump all publishable workspace packages, `extensions/vscode`, `server.json`, and `action.yml` in one command using `X.Y.Z` or `X.Y.Z-prerelease` format (build metadata `+...` is not accepted):
+   ```bash
+   npm run release:bump <version>
+   ```
+   *(Note: `@design-guard/dashboard` stays at `0.1.0` and is not versioned/published.)*
+2. Update `CHANGELOG.md`, open a release PR to `main`, and merge it.
+3. Switch back to `main`, pull the merged commit (`git checkout main && git pull --ff-only`), and push a matching `v<version>` tag (`git tag v<version> && git push origin v<version>`) to trigger `.github/workflows/release.yml` (GitHub Release, Open VSX via OIDC, Official MCP Registry via OIDC, VS Code Marketplace when `VSCE_PAT` is set, and npm when `NPM_TOKEN` or npm Trusted Publishing is configured).
