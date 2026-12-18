@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -22,6 +23,9 @@ import {
   KotlinAdapter,
   SwiftAdapter,
 } from '@madhavsharmaofficial/design-guard-adapter-native';
+
+const require = createRequire(import.meta.url);
+const MCP_SERVER_VERSION: string = (require('../package.json') as { version?: string }).version ?? '0.3.0';
 
 const FRAMEWORK_VALUES = [
   'react',
@@ -303,17 +307,31 @@ export function createDesignGuardMcpServer(
   const engine = createFullEngine(activeConfig);
   const server = new McpServer({
     name: 'design-guard',
-    version: '0.1.0',
+    version: MCP_SERVER_VERSION,
   });
 
   server.tool(
     'list_design_tokens',
     'Read-only lookup that returns the approved design tokens (colors, spacing, radii, typography) as JSON from the Design Guard registry without modifying any files. Use this before writing or generating UI to discover valid token names; use list_components to inspect component APIs or check_code to validate existing code.',
-    {},
-    { readOnlyHint: true, idempotentHint: true },
-    async () => ({
-      content: [{ type: 'text', text: JSON.stringify(activeConfig.tokens, null, 2) }],
-    })
+    {
+      category: z
+        .enum(['colors', 'spacing', 'radii', 'typography'])
+        .optional()
+        .describe('Optional token category filter (colors, spacing, radii, typography).'),
+    },
+    {
+      title: 'List Design Tokens',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    async ({ category }) => {
+      const payload = category ? { [category]: activeConfig.tokens[category] } : activeConfig.tokens;
+      return {
+        content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
+      };
+    }
   );
 
   server.tool(
@@ -325,7 +343,13 @@ export function createDesignGuardMcpServer(
         .optional()
         .describe('Optional target UI framework filter (react, nextjs, react-native, svelte, vue, swift, kotlin, flutter).'),
     },
-    { readOnlyHint: true, idempotentHint: true },
+    {
+      title: 'List Components',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ framework }) => {
       const items = framework
         ? activeConfig.components.filter((c) => c.frameworks.includes(framework))
@@ -349,7 +373,13 @@ export function createDesignGuardMcpServer(
         .optional()
         .describe('Optional explicit framework override; inferred from filePath and imports when omitted.'),
     },
-    { readOnlyHint: true, idempotentHint: true },
+    {
+      title: 'Check Code (AST Lint)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ filePath, code, framework }) => {
       const result = await engine.checkContent(filePath, code, framework);
       if (!result) {
@@ -387,7 +417,13 @@ export function createDesignGuardMcpServer(
       fromVersion: z.string().optional().describe('Optional source framework version (e.g. "14", "3", "0.74").'),
       toVersion: z.string().default('latest').describe('Target framework version (e.g. "16", "5", "material3", "latest").'),
     },
-    { readOnlyHint: true, idempotentHint: true },
+    {
+      title: 'Migrate Code (AST Codemod)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     async ({ filePath, code, framework, fromVersion, toVersion }) => {
       const result = await engine.migrateContent(
         filePath,
@@ -428,7 +464,13 @@ export function createDesignGuardMcpServer(
       framework: z.enum(FRAMEWORK_VALUES).describe('Target UI framework (react, nextjs, react-native, svelte, vue, swift, kotlin, flutter).'),
       description: z.string().describe('Short natural-language specification of the component behavior and layout.'),
     },
-    { readOnlyHint: true, idempotentHint: false },
+    {
+      title: 'Generate Guarded Component',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     async ({ name, framework, description }) => {
       const result = await generateGuardedComponent({
         name,
