@@ -235,3 +235,20 @@ npm test
 - **Contributing:** Read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Security:** See [SECURITY.md](SECURITY.md) for responsible disclosure.
 - **License:** [MIT](LICENSE) © 2026 Madhav Sharma
+
+### OpenCode MCP Setup
+
+Add `design-guard` to your `opencode.json` to give OpenCode agents live access to your design tokens, component registry, and deterministic AST checks:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "design-guard": {
+      "type": "local",
+      "command": ["npx", "-y", "@madhavsharmaofficial/design-guard-mcp"],
+      "enabled": true
+    }
+  }
+}
+```
