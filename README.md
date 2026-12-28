@@ -219,6 +219,7 @@ No, not during `check`, `lsp`, `list_design_tokens`, or `list_components`—all 
 - **mcpservers.org:** [madhav669/design-guard](https://mcpservers.org/servers/madhav669/design-guard)
 - **TensorBlock MCP Index:** [madhav669/design-guard](https://www.tensorblock.co/mcp/servers/github-madhav669-design-guard-e1a37d78)
 - **ToolSDK MCP Registry:** [`design-guard-mcp`](https://github.com/toolsdk-ai/toolsdk-mcp-registry/blob/main/packages/developer-tools/design-guard-mcp.json) ([PR #2437](https://github.com/toolsdk-ai/toolsdk-mcp-registry/pull/2437))
+- **awesome-shadcn-ui:** Listed under Tools in [birobirobiro/awesome-shadcn-ui](https://github.com/birobirobiro/awesome-shadcn-ui) ([PR #866](https://github.com/birobirobiro/awesome-shadcn-ui/pull/866))
 - **npm:** [`@madhavsharmaofficial/design-guard`](https://www.npmjs.com/package/@madhavsharmaofficial/design-guard) & [`@madhavsharmaofficial/design-guard-mcp`](https://www.npmjs.com/package/@madhavsharmaofficial/design-guard-mcp)
 
 ## Development & Verification
