@@ -180,6 +180,18 @@ Add `design-guard` to your Cursor, Claude, or Antigravity MCP config:
 
 Available MCP tools: `list_design_tokens`, `list_components`, `check_code`, `migrate_code`, and `generate_guarded_component`.
 
+### Quick Setup with an AI Coding Agent (Copy & Paste)
+
+Paste this prompt into **Claude Code**, **Cursor**, **Antigravity**, **Codex**, or **OpenCode** to try `design-guard` in your project:
+
+> Set up `design-guard` in this repository so UI changes follow our design system.
+> 1. Run `npx @madhavsharmaofficial/design-guard init` to create `design-guard.config.json`, wire `.mcp.json`, and add `lint:ds` / `ui:guard` scripts (pass `--no-hooks` or `--no-ci` if we don't want those). *Optional: if I want a pinned local version for CI/team use, install `@madhavsharmaofficial/design-guard` as a `devDependency`.*
+> 2. Inspect our existing theme/tokens and shared UI components, and update `design-guard.config.json` to match them.
+> 3. Run `npx @madhavsharmaofficial/design-guard check .` and summarize the findings (do not auto-edit existing files unless I ask).
+> 4. From now on, before writing or editing UI, call `list_design_tokens` and `list_components`, and run `check_code` on any code you generate.
+>
+> *(Optional for live IDE diagnostics & Quick Fixes: install the [`madhav669.design-guard-vscode`](https://marketplace.visualstudio.com/items?itemName=madhav669.design-guard-vscode) extension from [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=madhav669.design-guard-vscode) or [Open VSX](https://open-vsx.org/extension/madhav669/design-guard-vscode).)*
+
 ### 4. Live IDE Squigglies & Quick Fixes (LSP)
 
 Start the Language Server directly (works in Neovim, Zed, Helix, or via the included [`extensions/vscode`](extensions/vscode) client for VS Code / Cursor / Antigravity):
